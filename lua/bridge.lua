@@ -728,7 +728,6 @@ function commands.set_skill_group(args)
 		local group
 		if args.group then
 			group = findGroup(index)
-			if group.source and args.gems then fail("Group %d is granted by %s, so its gems cannot be replaced", index, clean(group.source)) end
 		else
 			if not args.gems then fail("A new skill group needs gems") end
 			group = { label = "", enabled = true, gemList = {}, mainActiveSkill = 1, mainActiveSkillCalcs = 1 }
@@ -736,8 +735,21 @@ function commands.set_skill_group(args)
 		end
 		if args.gems then
 			local previous = copyTable(group.gemList, true)
+			-- The skill in a granted group comes from the item or passive; only its supports can be chosen.
+			local granted = group.source and previous[1]
 			wipeTable(group.gemList)
-			for _, wanted in ipairs(args.gems) do group.gemList[#group.gemList + 1] = newGem(wanted, previous) end
+			group.gemList[1] = granted or nil
+			for i, wanted in ipairs(args.gems) do
+				if not granted then
+					group.gemList[i] = newGem(wanted, previous)
+				elseif i > 1 or (wanted.name or ""):lower() ~= clean(granted.nameSpec):lower() then
+					local gem = newGem(wanted, previous)
+					if not findGem(wanted.name).grantedEffect.support then
+						fail("%s is granted by %s, so its group can only take support gems", clean(granted.nameSpec), clean(group.source))
+					end
+					group.gemList[#group.gemList + 1] = gem
+				end
+			end
 		end
 		if args.label then group.label = args.label end
 		if args.enabled ~= nil then group.enabled = args.enabled end

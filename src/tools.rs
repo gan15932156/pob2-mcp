@@ -154,7 +154,7 @@ fn all() -> Vec<Tool> {
             "level": int("Gem level. Defaults to the highest the character can use.", 1, 40),
             "quality": int("Gem quality. Default 0.", 0, 40),
         })),
-        tool("set_skill_group", Edit, "Create a skill group, or change one. Giving gems replaces all gems in the group; a gem that was already there keeps any value you leave out.", &[], json!({
+        tool("set_skill_group", Edit, "Create a skill group, or change one. Giving gems replaces all gems in the group; a gem that was already there keeps any value you leave out. A skill granted by an item or passive stays in its group, so give only its supports.", &[], json!({
             "group": int("Group to change. Omit to create one.", 1, 100),
             "gems": { "type": "array", "minItems": 1, "items": gem, "description": "The active skill and its supports." },
             "label": text("Label."),

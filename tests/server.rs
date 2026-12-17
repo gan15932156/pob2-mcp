@@ -104,3 +104,30 @@ async fn changing_supports_keeps_the_corruption_of_the_skill_gem() {
     assert_eq!(skill["quality"], 20);
     assert_eq!(skill["corrupted_level"], 1);
 }
+
+#[tokio::test]
+async fn a_skill_granted_by_a_weapon_takes_supports_but_not_other_skills() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Witch", "level": 20})).await;
+    server.call("equip_item", json!({"unique": "The Wicked Quill"})).await;
+    let build = server.call("get_build", json!({})).await;
+    let group = build["skills"].as_array().unwrap().iter().find(|g| g["granted_by"].is_string()).unwrap();
+    let group = group["group"].as_i64().unwrap();
+    server.call("set_main_skill", json!({"group": group})).await;
+
+    let changed = server
+        .call("set_skill_group", json!({"group": group, "gems": [{"name": "Controlled Destruction"}]}))
+        .await;
+
+    let names: Vec<_> = changed["group"]["gems"].as_array().unwrap().iter().map(|g| &g["name"]).collect();
+    assert_eq!(names, ["Chaos Bolt", "Controlled Destruction"]);
+    let dps = changed["stat_changes"]["TotalDPS"].as_array().expect("the support changes the damage");
+    assert!(dps[1].as_f64() > dps[0].as_f64());
+
+    let error = server
+        .try_call("set_skill_group", json!({"group": group, "gems": [{"name": "Arc"}]}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("only take support gems"), "{error}");
+}
