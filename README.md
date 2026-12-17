@@ -181,3 +181,7 @@ cargo test
 ## เครดิต
 
 สูตรและข้อมูลเกมทั้งหมดเป็นผลงานของ [Path of Building Community](https://github.com/PathOfBuildingCommunity) โปรเจกต์นี้ไม่ได้เกี่ยวข้องกับทีมนั้นหรือ Grinding Gear Games
+
+## ไลเซนส์
+
+[MIT](LICENSE)

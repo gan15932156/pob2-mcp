@@ -3,6 +3,7 @@ name = "pob2-mcp"
 version = "0.1.0"
 edition = "2024"
 description = "MCP server that drives the real Path of Building (PoE2) calculation engine"
+license = "MIT"
 
 [dependencies]
 anyhow = "1.0.105"
