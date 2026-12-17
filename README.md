@@ -91,11 +91,10 @@ claude mcp add --scope user pob2 -- pob2-mcp
 ## ทำงานอย่างไร
 
 ```mermaid
-flowchart LR
-    C["Claude"] <-->|"MCP ผ่าน stdio"| S["pob2-mcp<br/>(Rust)"]
-    S <-->|"JSON"| L["LuaJIT<br/>(lua51.dll ของ PoB)"]
-    L --- P["สูตรและข้อมูลเกม<br/>ของ PoB ในเครื่อง"]
-    S <-->|"อ่าน / บันทึก"| B[("ไฟล์บิลด์ .xml")]
+flowchart TB
+    C["Claude"] <-->|"MCP"| S["pob2-mcp"]
+    S <--> B["ไฟล์บิลด์ของคุณ"]
+    S <--> L["เอนจินและข้อมูลเกมของ PoB<br/>รันด้วย LuaJIT ที่มากับ PoB"]
 ```
 
 - **ไม่ได้เขียนสูตรใหม่** เซิร์ฟเวอร์รันโค้ดของ PoB โดยตรงแบบไม่เปิดหน้าต่าง เมื่อ PoB อัปเดต ข้อมูลเกมก็อัปเดตตาม
