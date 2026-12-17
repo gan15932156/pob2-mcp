@@ -228,6 +228,7 @@ local function describeGem(gem)
 		name = clean(gem.nameSpec),
 		level = gem.level,
 		quality = (gem.quality or 0) > 0 and gem.quality or nil,
+		corrupted_level = gem.corrupted and gem.corruptLevel or nil,
 		support = gem.gemData and gem.gemData.grantedEffect.support or nil,
 		disabled = gem.enabled == false or nil,
 		error = clean(gem.errMsg),
@@ -684,8 +685,22 @@ function commands.get_gem(args)
 	return result
 end
 
-local function newGem(wanted)
+-- A gem the group already held keeps whatever the request leaves out, such as its corruption.
+local function newGem(wanted, previous)
 	local gem = findGem(wanted.name or fail("Every gem needs a name"))
+	for i, held in ipairs(previous or {}) do
+		if held.gemId == gem.id then
+			table.remove(previous, i)
+			held.level = wanted.level or held.level
+			held.quality = wanted.quality or held.quality
+			held.count = wanted.count or held.count
+			if wanted.enabled ~= nil then held.enabled = wanted.enabled end
+			if wanted.corrupted_level then
+				held.corrupted, held.corruptLevel = true, wanted.corrupted_level
+			end
+			return held
+		end
+	end
 	return {
 		nameSpec = gem.name,
 		gemId = gem.id,
@@ -696,8 +711,8 @@ local function newGem(wanted)
 		enabled = wanted.enabled ~= false,
 		enableGlobal1 = true,
 		enableGlobal2 = true,
-		corrupted = false,
-		corruptLevel = 0,
+		corrupted = wanted.corrupted_level ~= nil,
+		corruptLevel = wanted.corrupted_level or 0,
 		statSet = {},
 		statSetCalcs = {},
 		skillMinionSkillStatSetIndexLookup = {},
@@ -720,8 +735,9 @@ function commands.set_skill_group(args)
 			tab.socketGroupList[index] = group
 		end
 		if args.gems then
+			local previous = copyTable(group.gemList, true)
 			wipeTable(group.gemList)
-			for _, wanted in ipairs(args.gems) do group.gemList[#group.gemList + 1] = newGem(wanted) end
+			for _, wanted in ipairs(args.gems) do group.gemList[#group.gemList + 1] = newGem(wanted, previous) end
 		end
 		if args.label then group.label = args.label end
 		if args.enabled ~= nil then group.enabled = args.enabled end

@@ -74,6 +74,7 @@ fn all() -> Vec<Tool> {
             "name": text("Exact gem name."),
             "level": int("Defaults to the highest the character can use.", 1, 40),
             "quality": int("Default 0.", 0, 40),
+            "corrupted_level": int("For a corrupted gem: the levels corruption added or removed.", -1, 1),
             "enabled": flag("Default true."),
             "count": int("Number of copies.", 1, 100),
         },
@@ -153,7 +154,7 @@ fn all() -> Vec<Tool> {
             "level": int("Gem level. Defaults to the highest the character can use.", 1, 40),
             "quality": int("Gem quality. Default 0.", 0, 40),
         })),
-        tool("set_skill_group", Edit, "Create a skill group, or change one. Giving gems replaces all gems in the group.", &[], json!({
+        tool("set_skill_group", Edit, "Create a skill group, or change one. Giving gems replaces all gems in the group; a gem that was already there keeps any value you leave out.", &[], json!({
             "group": int("Group to change. Omit to create one.", 1, 100),
             "gems": { "type": "array", "minItems": 1, "items": gem, "description": "The active skill and its supports." },
             "label": text("Label."),

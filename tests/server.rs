@@ -82,3 +82,25 @@ async fn edits_preview_undo_save_and_export() {
         assert_eq!(server.cold_resist().await, naked + 30.0);
     }
 }
+
+#[tokio::test]
+async fn changing_supports_keeps_the_corruption_of_the_skill_gem() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Ranger", "level": 90})).await;
+    server.call("set_skill_group", json!({"gems": [
+        {"name": "Lightning Arrow", "level": 19, "quality": 20, "corrupted_level": 1},
+    ]})).await;
+
+    let changed = server
+        .call("set_skill_group", json!({"group": 1, "gems": [
+            {"name": "Lightning Arrow"},
+            {"name": "Elemental Focus"},
+        ]}))
+        .await;
+
+    let skill = &changed["group"]["gems"][0];
+    assert_eq!(skill["level"], 19);
+    assert_eq!(skill["quality"], 20);
+    assert_eq!(skill["corrupted_level"], 1);
+}
