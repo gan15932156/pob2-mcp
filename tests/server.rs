@@ -1,0 +1,84 @@
+//! Drives the real server over stdio. Needs Path of Building (PoE2) installed, or `POB2_PATH` set.
+
+use std::path::Path;
+
+use rmcp::{
+    ServiceExt,
+    model::CallToolRequestParams,
+    service::{RoleClient, RunningService},
+    transport::TokioChildProcess,
+};
+use serde_json::{Value, json};
+
+struct Server(RunningService<RoleClient, ()>);
+
+impl Server {
+    async fn start(builds: &Path) -> Self {
+        let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_pob2-mcp"));
+        command.env("POB2_BUILDS", builds);
+        let transport = TokioChildProcess::new(command).expect("start the server");
+        Self(().serve(transport).await.expect("MCP handshake"))
+    }
+
+    async fn try_call(&self, tool: &'static str, arguments: Value) -> Result<Value, String> {
+        let request =
+            CallToolRequestParams::new(tool).with_arguments(arguments.as_object().unwrap().clone());
+        let result = self.0.call_tool(request).await.map_err(|e| e.to_string())?;
+        let text = result.content[0].as_text().expect("text content").text.clone();
+        if result.is_error == Some(true) {
+            return Err(text);
+        }
+        Ok(serde_json::from_str(&text).expect("JSON result"))
+    }
+
+    async fn call(&self, tool: &'static str, arguments: Value) -> Value {
+        self.try_call(tool, arguments).await.unwrap_or_else(|e| panic!("{tool}: {e}"))
+    }
+
+    async fn cold_resist(&self) -> f64 {
+        self.call("get_stats", json!({})).await["stats"]["ColdResist"].as_f64().unwrap()
+    }
+}
+
+const BELT: &str = "Rarity: RARE\nTest Cord\nHeavy Belt\n+30% to Cold Resistance";
+
+#[tokio::test]
+async fn edits_preview_undo_save_and_export() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Ranger", "ascendancy": "Deadeye", "level": 50})).await;
+    let naked = server.cold_resist().await;
+
+    let preview = server
+        .call("equip_item", json!({"slot": "Belt", "text": BELT, "preview": true}))
+        .await;
+    assert_eq!(preview["stat_changes"]["ColdResist"], json!([naked as i64, naked as i64 + 30]));
+    assert_eq!(server.cold_resist().await, naked, "a preview must not change the build");
+
+    server.call("equip_item", json!({"slot": "Belt", "text": BELT})).await;
+    assert_eq!(server.cold_resist().await, naked + 30.0);
+
+    server
+        .try_call("equip_item", json!({"slot": "Belt", "text": "Rarity: RARE\nX\nNo Such Base"}))
+        .await
+        .expect_err("an unknown base must be refused");
+    assert_eq!(server.cold_resist().await, naked + 30.0, "a failed edit must be rolled back");
+
+    server.call("undo", json!({})).await;
+    assert_eq!(server.cold_resist().await, naked);
+
+    server.call("equip_item", json!({"slot": "Belt", "text": BELT})).await;
+    server.call("save_build", json!({"name": "round trip"})).await;
+    server
+        .try_call("save_build", json!({"name": "round trip"}))
+        .await
+        .expect_err("saving must not overwrite unless asked");
+    let code = server.call("export_code", json!({})).await["code"].clone();
+
+    for source in [json!({"name": "round trip"}), json!({"code": code})] {
+        server.call("new_build", json!({"class": "Witch"})).await;
+        assert_ne!(server.cold_resist().await, naked + 30.0);
+        server.call("load_build", source).await;
+        assert_eq!(server.cold_resist().await, naked + 30.0);
+    }
+}
