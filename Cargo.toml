@@ -1,0 +1,17 @@
+[package]
+name = "pob2-mcp"
+version = "0.1.0"
+edition = "2024"
+description = "MCP server that drives the real Path of Building (PoE2) calculation engine"
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+dirs = "7.0.0"
+flate2 = "1.1.11"
+libloading = "0.9.1"
+rmcp = { version = "3.15.0", features = ["server", "client", "transport-io", "transport-child-process"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "process", "io-std", "sync"] }
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls", "gzip"] }
