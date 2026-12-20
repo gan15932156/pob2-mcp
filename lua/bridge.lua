@@ -138,9 +138,20 @@ end
 
 local undoStack = {}
 
+-- Path of Building sets an Auto level from the passive points only after it calculates, so a frame
+-- that changes the level needs a second calculation.
+local function settle()
+	__frame()
+	local b = bld()
+	if b.calcsTab.mainEnv.player.level ~= b.characterLevel then
+		b.buildFlag = true
+		__frame()
+	end
+end
+
 local function recalculate()
 	bld().buildFlag = true
-	__frame()
+	settle()
 end
 
 local function snapshot()
@@ -149,7 +160,7 @@ end
 
 local function restore(state)
 	main:SetMode("BUILD", false, state.name, state.xml)
-	__frame()
+	settle()
 end
 
 -- Runs a change as a unit: undone if it fails or is only a preview, and reported as a stat delta.

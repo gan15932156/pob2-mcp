@@ -126,6 +126,31 @@ async fn quest_rewards_are_free_passives_with_choosable_options() {
 }
 
 #[tokio::test]
+async fn stats_are_for_the_level_the_passive_points_give() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Witch"})).await;
+    server.call("save_build", json!({"name": "auto level"})).await;
+    // Saved at another level, as a build is after switching loadouts outside Path of Building.
+    let path = builds.path().join("auto level.xml");
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(xml.contains(r#"characterLevelAutoMode="true""#), "a new build takes its level from its passive points");
+    let stale = xml.replacen(r#" level="1""#, r#" level="90""#, 1);
+    assert_ne!(stale, xml);
+    std::fs::write(&path, stale).unwrap();
+    let recalculated = async || server.call("set_character", json!({"preview": true})).await["stat_changes"].clone();
+
+    let loaded = server.call("load_build", json!({"name": "auto level"})).await;
+    assert_eq!(loaded["level"], 1);
+    assert_eq!(recalculated().await, json!({}), "loading must report the stats of level 1, not 90");
+
+    let notable = server.call("search_passives", json!({"type": "Notable", "limit": 1})).await["passives"][0]["id"].clone();
+    let taken = server.call("allocate_passives", json!({"nodes": [notable]})).await;
+    assert!(taken["points"]["used"].as_i64().unwrap() > 1, "the level must change");
+    assert_eq!(recalculated().await, json!({}), "allocating must report the stats of the new level");
+}
+
+#[tokio::test]
 async fn changing_supports_keeps_the_corruption_of_the_skill_gem() {
     let builds = tempfile::tempdir().unwrap();
     let server = Server::start(builds.path()).await;
