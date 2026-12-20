@@ -120,20 +120,25 @@ fn all() -> Vec<Tool> {
         })),
         tool("search_passives", Read, "Search the passive tree by name or effect, nearest first. Distance is the number of points needed to reach a passive.", &[], json!({
             "query": text("Words that must all appear in the name or effects, for example 'critical bow'."),
-            "type": choice("Only this type.", &["Notable", "Keystone", "Normal", "Socket", "Attribute", "Ascendancy"]),
+            "type": choice("Only this type.", &["Notable", "Keystone", "Normal", "Socket", "Attribute", "Ascendancy", "QuestReward"]),
             "ascendancy": text("Search this ascendancy's passives instead, for example to compare before choosing one."),
             "max_distance": int("Only passives within this many points.", 0, 200),
             "allocated": flag("Only allocated (true) or only unallocated (false) passives."),
             "limit": limit,
         })),
-        tool("rank_passives", Read, "Calculate which reachable passives improve a stat most per point, counting the path to them. With allocated true, shows what each allocated passive contributes, as the change from removing it. Larger distances take longer.", &["stat"], json!({
+        tool("rank_passives", Read, "Calculate which reachable passives improve a stat most per point, counting the path to them. With allocated true, shows what each allocated passive contributes, as the change from removing it. Quest rewards cost no points and are not ranked. Larger distances take longer.", &["stat"], json!({
             "stat": stat,
             "max_distance": int("Furthest passive to consider, in points. Default 6.", 1, 30),
             "allocated": flag("Rank allocated passives instead."),
             "limit": limit,
         })),
-        tool("allocate_passives", Edit, "Allocate passives and the shortest path to each, in order. Also changes the attribute of attribute passives already allocated.", &["nodes"], json!({
+        tool("allocate_passives", Edit, "Allocate passives and the shortest path to each, in order. Also changes the attribute or chosen option of passives already allocated. Quest rewards cost no points.", &["nodes"], json!({
             "nodes": nodes,
+            "choices": {
+                "type": "object",
+                "description": "For passives with options: maps the name or id, written as in nodes, to the option number from search_passives. Default 1.",
+                "additionalProperties": { "type": "integer", "minimum": 1 },
+            },
             "attribute": choice("Attribute for the attribute passives on the path. Default Strength.", &["Strength", "Dexterity", "Intelligence"]),
             "weapon_set": int("Allocate for this weapon set only. A third set needs an ascendancy that grants it.", 1, 3),
             "preview": preview,
@@ -214,7 +219,7 @@ fn all() -> Vec<Tool> {
             "slot": text("Slot name."),
             "preview": preview,
         })),
-        tool("search_config", Read, "Search configuration options such as enemy type, charges, conditions and quest rewards. Without a query, lists the options that are set.", &[], json!({
+        tool("search_config", Read, "Search configuration options such as enemy type, charges and conditions. Without a query, lists the options that are set.", &[], json!({
             "query": text("Words that must all appear in the option's name or label."),
             "relevant_only": flag("Also list every option Path of Building considers relevant to this build."),
             "limit": limit,

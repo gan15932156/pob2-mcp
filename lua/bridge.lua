@@ -275,10 +275,15 @@ local function describeItems()
 end
 
 local function describeTree()
-	local tree = { keystones = array(), notables = array(), ascendancy = array(), jewel_sockets = array(), attributes = object(), small_passives = 0 }
-	for id, node in pairs(bld().spec.allocNodes) do
+	local tree = { keystones = array(), notables = array(), ascendancy = array(), jewel_sockets = array(), quest_rewards = array(), attributes = object(), small_passives = 0 }
+	local spec = bld().spec
+	for id, node in pairs(spec.allocNodes) do
 		if node.type == "ClassStart" or node.type == "AscendClassStart" then
 			-- Free starting points, not a choice.
+		elseif node.isQuestReward then
+			-- A reward with a choice takes the chosen option's name, so report both.
+			local name = spec.tree.nodes[id].dn
+			tree.quest_rewards[#tree.quest_rewards + 1] = node.isMultipleChoiceVariant and name .. ": " .. node.dn or name
 		elseif node.ascendancyName then
 			if node.type == "Notable" then tree.ascendancy[#tree.ascendancy + 1] = node.dn end
 		elseif node.type == "Keystone" then tree.keystones[#tree.keystones + 1] = node.dn
@@ -287,7 +292,7 @@ local function describeTree()
 		elseif node.isAttribute then tree.attributes[node.dn] = (tree.attributes[node.dn] or 0) + 1
 		else tree.small_passives = tree.small_passives + 1 end
 	end
-	for _, key in ipairs({ "keystones", "notables", "ascendancy", "jewel_sockets" }) do table.sort(tree[key]) end
+	for _, key in ipairs({ "keystones", "notables", "ascendancy", "jewel_sockets", "quest_rewards" }) do table.sort(tree[key]) end
 	return tree
 end
 
@@ -419,16 +424,32 @@ end
 
 -- Passive tree -----------------------------------------------------------------------------------
 
+-- Choosing an option renames the passive, so the name it is known by comes from the tree.
+local function passiveName(node)
+	return node.isMultipleChoiceVariant and bld().spec.tree.nodes[node.id].dn or node.dn
+end
+
 local function describeNode(node)
-	return {
+	local row = {
 		id = node.id,
-		name = node.dn,
-		type = node.isAttribute and "Attribute" or node.type,
+		name = passiveName(node),
+		type = node.isQuestReward and "QuestReward" or node.isAttribute and "Attribute" or node.type,
 		ascendancy = node.ascendancyName,
 		stats = cleanLines(node.sd),
 		allocated = node.alloc or nil,
 		distance = not node.alloc and node.path and node.pathDist or nil,
 	}
+	if node.isMultipleChoiceVariant then
+		local spec = bld().spec
+		row.options = array()
+		for i, option in ipairs(spec.tree.nodes[node.id].options) do
+			row.options[i] = { option = i, name = option.dn, stats = cleanLines(option.sd) }
+		end
+		-- Until it is allocated the passive grants nothing, only the options above.
+		row.chosen = node.alloc and spec.hashOverrides[node.id] and spec.hashOverrides[node.id].variantIndex or nil
+		if not row.chosen then row.stats = nil end
+	end
+	return row
 end
 
 -- A node is relevant if it is on the main tree or in the chosen ascendancy.
@@ -457,7 +478,8 @@ function commands.search_passives(args)
 			relevant = node.type ~= "AscendClassStart" and node.ascendancyName == ascendancy
 		end
 		if relevant
-			and (not kind or (node.type:lower() == kind and not node.isAttribute) or (kind == "attribute" and node.isAttribute) or (kind == "ascendancy" and node.ascendancyName))
+			and (not kind or (node.type:lower() == kind and not node.isAttribute and not node.isQuestReward) or (kind == "questreward" and node.isQuestReward)
+				or (kind == "attribute" and node.isAttribute) or (kind == "ascendancy" and node.ascendancyName))
 			and (args.allocated == nil or (node.alloc and true or false) == args.allocated)
 			and (not args.max_distance or nodeDistance(node) <= args.max_distance)
 			and matches(node.dn .. " " .. table.concat(node.sd or {}, " "), args.query) then
@@ -481,7 +503,7 @@ local function findNode(spec, key, allocated)
 	if id then return spec.nodes[id] or fail("No passive with id %s", tostring(key)) end
 	local best, bestScore
 	for _, node in pairs(spec.nodes) do
-		if isRelevant(spec, node) and node.dn:lower() == key:lower() then
+		if isRelevant(spec, node) and (node.dn:lower() == key:lower() or passiveName(node):lower() == key:lower()) then
 			local score = nodeDistance(node) + ((node.alloc and true or false) == allocated and 0 or 10000)
 			if not best or score < bestScore then best, bestScore = node, score end
 		end
@@ -502,8 +524,17 @@ function commands.allocate_passives(args)
 		local previousAttribute, previousMode = spec.attributeIndex, spec.allocMode
 		spec.attributeIndex = attribute or previousAttribute
 		spec.allocMode = args.weapon_set or 0
+		local choices = copyTable(args.choices or {}, true)
 		for _, key in ipairs(args.nodes) do
 			local node = findNode(spec, key, false)
+			local choice = choices[tostring(key)]
+			if choice then
+				choices[tostring(key)] = nil
+				if not node.isMultipleChoiceVariant then fail("'%s' has no options to choose", node.dn) end
+				local options = spec.tree.nodes[node.id].options
+				if not options[choice] then fail("'%s' has %d options", passiveName(node), #options) end
+				spec:SwitchVariantNode(node.id, options[choice].effectId)
+			end
 			if node.alloc then
 				if attribute and node.isAttribute then
 					spec:SwitchAttributeNode(node.id, attribute)
@@ -516,11 +547,16 @@ function commands.allocate_passives(args)
 			end
 		end
 		spec.attributeIndex, spec.allocMode = previousAttribute, previousMode
+		if next(choices) then fail("choices names '%s', which is not in nodes", (next(choices))) end
+		local spent = 0
 		for id, node in pairs(spec.allocNodes) do
-			if not before[id] then allocated[#allocated + 1] = { id = id, name = node.dn, type = node.type } end
+			if not before[id] then
+				allocated[#allocated + 1] = { id = id, name = node.dn, type = node.isQuestReward and "QuestReward" or node.type }
+				if not node.isQuestReward then spent = spent + 1 end
+			end
 		end
 		table.sort(allocated, function(x, y) return x.id < y.id end)
-		return { allocated = allocated, points_spent = #allocated, points = points() }
+		return { allocated = allocated, points_spent = spent, points = points() }
 	end)
 end
 
@@ -558,7 +594,7 @@ function commands.rank_passives(args)
 
 	local ranked = {}
 	for _, node in pairs(b.spec.nodes) do
-		if (node.alloc and true or false) == (args.allocated or false) and isRelevant(b.spec, node)
+		if (node.alloc and true or false) == (args.allocated or false) and isRelevant(b.spec, node) and not node.isQuestReward
 			and node.power and node.power.singleStat and (node.alloc or nodeDistance(node) <= depth) then
 			local cost = node.alloc and math.max(1, #(node.depends or {})) or math.max(1, nodeDistance(node))
 			local gain = node.power.pathPower or node.power.singleStat

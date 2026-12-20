@@ -84,6 +84,48 @@ async fn edits_preview_undo_save_and_export() {
 }
 
 #[tokio::test]
+async fn quest_rewards_are_free_passives_with_choosable_options() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Ranger", "level": 50})).await;
+    let fire = async || server.call("get_stats", json!({})).await["stats"]["FireResist"].as_f64().unwrap();
+    let naked = fire().await;
+
+    let taken = server
+        .call("allocate_passives", json!({
+            "nodes": ["Tattoo of Ngamahu", "Gemrot Skull"],
+            "choices": {"Tattoo of Ngamahu": 2},
+        }))
+        .await;
+    assert_eq!(taken["points_spent"], 0);
+    assert_eq!(taken["points"]["used"], 0);
+    assert_eq!(fire().await, naked + 5.0, "option 2 is the fire resistance one");
+
+    server.call("save_build", json!({"name": "quests"})).await;
+    server.call("new_build", json!({"class": "Witch"})).await;
+    let build = server.call("load_build", json!({"name": "quests"})).await;
+    assert_eq!(build["tree"]["quest_rewards"], json!(["Gemrot Skull", "Tattoo of Ngamahu: Fire Tattoo of Ngamahu"]));
+    assert_eq!(fire().await, naked + 5.0);
+
+    let found = server
+        .call("search_passives", json!({"type": "QuestReward", "query": "tattoo", "allocated": true}))
+        .await;
+    assert_eq!(found["passives"][0]["name"], "Tattoo of Ngamahu");
+    assert_eq!(found["passives"][0]["chosen"], 2);
+
+    server.call("allocate_passives", json!({"nodes": ["Tattoo of Ngamahu"], "choices": {"Tattoo of Ngamahu": 1}})).await;
+    assert_eq!(fire().await, naked, "choosing again swaps the option");
+    server
+        .try_call("allocate_passives", json!({"nodes": ["Gemrot Skull"], "choices": {"Gemrot Skull": 2}}))
+        .await
+        .expect_err("a passive without options cannot take a choice");
+
+    server.call("deallocate_passives", json!({"nodes": ["Tattoo of Ngamahu"]})).await;
+    let build = server.call("get_build", json!({})).await;
+    assert_eq!(build["tree"]["quest_rewards"], json!(["Gemrot Skull"]));
+}
+
+#[tokio::test]
 async fn changing_supports_keeps_the_corruption_of_the_skill_gem() {
     let builds = tempfile::tempdir().unwrap();
     let server = Server::start(builds.path()).await;

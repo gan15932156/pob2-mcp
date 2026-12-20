@@ -24,7 +24,9 @@ here before naming them, and take every number from a tool result.
 
 To make a build: new_build, then set_skill_group with main set, set_config for the enemy and \
 conditions, equip_item for gear, and allocate_passives. Use rank_passives, rank_supports and \
-rank_uniques to choose between options, and check points and warnings in get_build. Keep rare items \
+rank_uniques to choose between options, and check points and warnings in get_build. A new build has no \
+quest rewards (Spirit, Life, resistances): they are free passives, so allocate the ones the character has \
+done, found with search_passives type QuestReward. Keep rare items \
 realistic with search_affixes, and only turn on conditions the build can really keep up. Compare ManaPerSecondCost with \
 ManaRegenRecovery: nothing warns about a skill that runs out of mana. \
 Finish with save_build or export_code.";

@@ -85,6 +85,8 @@ claude mcp add --scope user pob2 -- pob2-mcp
 
 เปิดดูได้ที่ [`examples/lightning-arrow-deadeye.xml`](examples/lightning-arrow-deadeye.xml)
 
+ตั้งแต่ Path of Building 0.27.0 รางวัลเควสต์ย้ายจากหน้า Config ไปเป็น passive ฟรีบน tree บิลด์ที่เซฟก่อนหน้านั้นจึงต้องลงรางวัลเควสต์ใหม่ ตัวเลขในหัวข้อนี้วัดบน 0.26.0
+
 > [!NOTE]
 > ตัวอย่างนี้โชว์ว่าเครื่องมือทำงานครบทั้งกระบวนการ ไม่ใช่บิลด์แนะนำ มานายังไม่พอใช้และเลือดยังน้อย
 
