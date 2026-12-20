@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Rust 1.89+" src="https://img.shields.io/badge/Rust-1.89%2B-e0762f?style=flat-square&labelColor=15100f">
   <img alt="MCP: 28 tools" src="https://img.shields.io/badge/MCP-28%20tools-e0762f?style=flat-square&labelColor=15100f">
-  <img alt="Path of Building 0.26.0" src="https://img.shields.io/badge/Path%20of%20Building-0.26.0-e0762f?style=flat-square&labelColor=15100f">
+  <img alt="Path of Building 0.27.0" src="https://img.shields.io/badge/Path%20of%20Building-0.27.0-e0762f?style=flat-square&labelColor=15100f">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-e0762f?style=flat-square&labelColor=15100f">
 </p>
 
