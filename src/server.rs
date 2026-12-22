@@ -29,6 +29,8 @@ quest rewards (Spirit, Life, resistances): they are free passives, so allocate t
 done, found with search_passives type QuestReward. Keep rare items \
 realistic with search_affixes, and only turn on conditions the build can really keep up. Compare ManaPerSecondCost with \
 ManaRegenRecovery: nothing warns about a skill that runs out of mana. \
+Give skills used from weapon swap their weapon_sets; Spirit is only charged while weapon set 1 is \
+calculated, so check it with a set 1 skill as the main skill. \
 Finish with save_build or export_code.";
 
 #[derive(Clone)]

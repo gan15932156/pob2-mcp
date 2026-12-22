@@ -246,6 +246,15 @@ local function describeGem(gem)
 	}
 end
 
+-- The weapon sets a group is used in, or nil when it is used in all of them.
+local function weaponSets(group)
+	local count, sets = bld().itemsTab:GetWeaponSetCount(), array()
+	for set = 1, count do
+		if group["set" .. set] ~= false then sets[#sets + 1] = set end
+	end
+	return #sets < count and sets or nil
+end
+
 local function describeGroups()
 	local b, groups = bld(), array()
 	for index, group in ipairs(b.skillsTab.socketGroupList) do
@@ -263,6 +272,7 @@ local function describeGroups()
 			gems = gems,
 			enabled = group.enabled and true or false,
 			include_in_full_dps = group.includeInFullDPS or nil,
+			weapon_sets = weaponSets(group),
 			granted_by = clean(group.source),
 		}
 	end
@@ -801,6 +811,17 @@ function commands.set_skill_group(args)
 		if args.label then group.label = args.label end
 		if args.enabled ~= nil then group.enabled = args.enabled end
 		if args.include_in_full_dps ~= nil then group.includeInFullDPS = args.include_in_full_dps end
+		if args.weapon_sets then
+			if tab:IsSocketGroupWeaponSetLocked(group) then
+				fail("%s comes from %s, so it is used in that weapon's set", clean(group.gemList[1].nameSpec), clean(group.source))
+			end
+			local count, chosen = b.itemsTab:GetWeaponSetCount(), {}
+			for _, set in ipairs(args.weapon_sets) do
+				if set < 1 or set > count or set % 1 ~= 0 then fail("weapon_sets must be from 1 to %d for this character", count) end
+				chosen[set] = true
+			end
+			for set = 1, 3 do group["set" .. set] = chosen[set] or false end
+		end
 		tab:ProcessSocketGroup(group)
 		if args.main then b.mainSocketGroup = index end
 		recalculate()

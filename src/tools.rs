@@ -165,6 +165,10 @@ fn all() -> Vec<Tool> {
             "label": text("Label."),
             "enabled": flag("Whether the group is active."),
             "include_in_full_dps": flag("Count this group in FullDPS."),
+            "weapon_sets": {
+                "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 1, "maximum": 3 },
+                "description": "Weapon sets the group is used in, such as [2] for a skill used from weapon swap. Its stats then use that set's weapons and passives. Default all. A skill granted by a weapon always uses that weapon's set.",
+            },
             "main": flag("Make this the main skill group."),
             "preview": preview,
         })),

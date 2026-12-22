@@ -125,6 +125,8 @@ flowchart TB
 
 `load_build` รับชื่อบิลด์ในเครื่อง, export code หรือลิงก์จาก pobb.in, maxroll.gg, poe.ninja, pob.codes, poe2db.tw, pastebin.com และ rentry.co
 
+`set_skill_group` เลือกได้ว่ากลุ่มสกิลใช้กับ weapon set ไหน เช่นสกิลที่กดตอนสลับอาวุธ ค่าของสกิลนั้นจะคิดจากอาวุธและ passive ของ set นั้น
+
 <details>
 <summary>เรียกเครื่องมือเองจาก command line</summary>
 

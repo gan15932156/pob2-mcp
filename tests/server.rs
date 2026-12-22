@@ -151,6 +151,30 @@ async fn stats_are_for_the_level_the_passive_points_give() {
 }
 
 #[tokio::test]
+async fn a_skill_group_can_be_kept_to_one_weapon_set() {
+    let builds = tempfile::tempdir().unwrap();
+    let server = Server::start(builds.path()).await;
+    server.call("new_build", json!({"class": "Ranger", "level": 20})).await;
+    server.call("equip_item", json!({"slot": "Weapon 1", "text": "Rarity: RARE\nPlain Bow\nCrude Bow"})).await;
+    server
+        .call("equip_item", json!({"slot": "Weapon 1 Swap", "text": "Rarity: RARE\nSharp Bow\nCrude Bow\n100% increased Physical Damage"}))
+        .await;
+    let made = server.call("set_skill_group", json!({"gems": [{"name": "Lightning Arrow"}], "main": true})).await;
+    let group = made["group"]["group"].clone();
+    assert!(made["group"]["weapon_sets"].is_null(), "a new group is used in every weapon set");
+
+    let swapped = server.call("set_skill_group", json!({"group": group, "weapon_sets": [2]})).await;
+    assert_eq!(swapped["group"]["weapon_sets"], json!([2]));
+    let dps = swapped["stat_changes"]["TotalDPS"].as_array().expect("the bow in weapon set 2 changes the damage");
+    assert!(dps[1].as_f64() > dps[0].as_f64());
+
+    server
+        .try_call("set_skill_group", json!({"group": group, "weapon_sets": [3]}))
+        .await
+        .expect_err("a third weapon set needs an ascendancy that grants it");
+}
+
+#[tokio::test]
 async fn changing_supports_keeps_the_corruption_of_the_skill_gem() {
     let builds = tempfile::tempdir().unwrap();
     let server = Server::start(builds.path()).await;
@@ -197,4 +221,11 @@ async fn a_skill_granted_by_a_weapon_takes_supports_but_not_other_skills() {
         .await
         .unwrap_err();
     assert!(error.contains("only take support gems"), "{error}");
+
+    assert_eq!(changed["group"]["weapon_sets"], json!([1]), "the wand is in weapon set 1");
+    let error = server
+        .try_call("set_skill_group", json!({"group": group, "weapon_sets": [2]}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("used in that weapon's set"), "{error}");
 }
