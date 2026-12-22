@@ -123,7 +123,7 @@ flowchart TB
 | **ไอเทม** | `search_items` `search_affixes` `rank_uniques` `get_item` `equip_item` `unequip_item` |
 | **ตั้งค่าการคำนวณ** | `search_config` `set_config` |
 
-`load_build` รับชื่อบิลด์ในเครื่อง, export code หรือลิงก์จาก pobb.in, maxroll.gg, poe.ninja, pob.codes, poe2db.tw, pastebin.com และ rentry.co
+`load_build` รับชื่อบิลด์ในเครื่อง, export code หรือลิงก์จาก pobb.in, maxroll.gg, poe.ninja, pob.codes, poe2db.tw, pastebin.com และ rentry.co รวมถึงไฟล์ .build จาก Build Planner ในเกม ซึ่งเลือกเลเวลได้ แต่จะได้มาแค่ passive กับ gem ไม่มีของ
 
 `set_skill_group` เลือกได้ว่ากลุ่มสกิลใช้กับ weapon set ไหน เช่นสกิลที่กดตอนสลับอาวุธ ค่าของสกิลนั้นจะคิดจากอาวุธและ passive ของ set นั้น
 

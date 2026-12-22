@@ -67,15 +67,28 @@ impl Server {
     }
 
     async fn load_build(&self, args: &Args) -> Result<Value> {
-        let (name, xml) = match (text(args, "name"), text(args, "code"), text(args, "url")) {
-            (Some(name), None, None) => (name.to_owned(), self.library.read(name)?),
-            (None, Some(code), None) => ("Imported build".into(), builds::decode(code)?),
-            (None, None, Some(url)) => {
+        let level = args.get("level").filter(|level| !level.is_null());
+        let sources = (text(args, "name"), text(args, "code"), text(args, "url"), text(args, "planner"));
+        if let (None, None, None, Some(planner)) = sources {
+            let (name, text) = builds::read_planner(planner)?;
+            let mut call = Map::from_iter([("name".into(), name.into()), ("text".into(), text.into())]);
+            if let Some(level) = level {
+                call.insert("level".into(), level.clone());
+            }
+            return self.engine.call("load_planner", call).await;
+        }
+        if level.is_some() {
+            bail!("level only applies to a planner file");
+        }
+        let (name, xml) = match sources {
+            (Some(name), None, None, None) => (name.to_owned(), self.library.read(name)?),
+            (None, Some(code), None, None) => ("Imported build".into(), builds::decode(code)?),
+            (None, None, Some(url), None) => {
                 let url = url.to_owned();
                 let xml = tokio::task::spawn_blocking(move || builds::download(&url)).await??;
                 ("Imported build".into(), xml)
             }
-            _ => bail!("give exactly one of name, code or url"),
+            _ => bail!("give exactly one of name, code, url or planner"),
         };
         builds::check(&xml)?;
         let args = Map::from_iter([("name".into(), name.into()), ("xml".into(), xml.into())]);

@@ -129,6 +129,32 @@ pub fn check(xml: &str) -> Result<()> {
     }
 }
 
+/// Reads a Path of Exile 2 Build Planner file: a name in the game's BuildPlanner folder, or a full path.
+/// Returns the file's name without its extension, and its text.
+pub fn read_planner(file: &str) -> Result<(String, String)> {
+    let path = planner_path(file, dirs::document_dir())?;
+    let text = std::fs::read_to_string(&path).with_context(|| format!("could not read {}", path.display()))?;
+    let name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok((name, text))
+}
+
+/// Only ever names a `.build` file, so no other file can be read through this tool.
+fn planner_path(file: &str, documents: Option<PathBuf>) -> Result<PathBuf> {
+    let file = file.trim();
+    let path = if file.to_lowercase().ends_with(".build") {
+        PathBuf::from(file)
+    } else {
+        PathBuf::from(format!("{file}.build"))
+    };
+    if path.is_absolute() {
+        return Ok(path);
+    }
+    let Some(documents) = documents else {
+        bail!("could not find the Documents folder; give the full path of the .build file");
+    };
+    Ok(documents.join("My Games").join("Path of Exile 2").join("BuildPlanner").join(path))
+}
+
 /// Where each supported site serves the raw code, matching PoB's own `BuildSiteTools.lua`.
 const SITES: &[(&str, &str, &str)] = &[
     ("maxroll.gg/poe2/pob/", "https://maxroll.gg/poe2/api/pob/", ""),
@@ -205,6 +231,17 @@ mod tests {
         let path = library.write("a", "new", true).unwrap();
         assert_eq!(library.read("a").unwrap(), "new");
         assert_eq!(std::fs::read_to_string(path.with_extension("xml.bak")).unwrap(), "old");
+    }
+
+    #[test]
+    fn planner_names_only_reach_build_files() {
+        let documents = PathBuf::from("C:/Users/me/Documents");
+        let folder = documents.join("My Games").join("Path of Exile 2").join("BuildPlanner");
+        assert_eq!(planner_path("Spectral", Some(documents.clone())).unwrap(), folder.join("Spectral.build"));
+        assert_eq!(planner_path("Plan 1.0", Some(documents.clone())).unwrap(), folder.join("Plan 1.0.build"));
+        assert_eq!(planner_path("C:/x/plan.BUILD", None).unwrap(), PathBuf::from("C:/x/plan.BUILD"));
+        assert_eq!(planner_path("C:/x/secrets.txt", None).unwrap(), PathBuf::from("C:/x/secrets.txt.build"));
+        assert!(planner_path("plan", None).is_err(), "a bare name needs the Documents folder");
     }
 
     #[test]

@@ -150,6 +150,63 @@ async fn stats_are_for_the_level_the_passive_points_give() {
     assert_eq!(recalculated().await, json!({}), "allocating must report the stats of the new level");
 }
 
+/// A small Build Planner file: passives and gems that come and go with level, and ids the game does not have.
+const PLANNER: &str = r#"{
+    "name": "Test planner",
+    "ascendancy": "Ranger1",
+    "passives": [
+        {"id": "projectiles15", "level_interval": [2, 100]},
+        {"id": "projectiles22", "level_interval": [10, 100]},
+        {"id": "evasion11", "level_interval": [3, 9]},
+        {"id": "no_such_passive"}
+    ],
+    "skills": [
+        {"id": "Metadata/Items/Gems/SkillGemLightningArrow", "support_skills": [
+            {"id": "Metadata/Items/Gems/SupportGemBrutality", "level_interval": [8, 100]}
+        ]},
+        {"id": "Metadata/Items/Gems/SkillGemNoSuchSkill"}
+    ]
+}"#;
+
+#[tokio::test]
+async fn a_build_planner_file_loads_as_it_stands_at_a_level() {
+    let builds = tempfile::tempdir().unwrap();
+    let file = builds.path().join("plan.build");
+    std::fs::write(&file, PLANNER).unwrap();
+    let file = file.to_str().unwrap();
+    let server = Server::start(builds.path()).await;
+    let allocated = async || {
+        let found = server.call("search_passives", json!({"allocated": true})).await;
+        let mut names: Vec<String> = found["passives"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap().into()).collect();
+        names.sort();
+        names
+    };
+    let skill = |build: &Value| -> Vec<Value> {
+        let group = build["skills"].as_array().unwrap().iter().find(|g| g["gems"][0]["name"] == "Lightning Arrow").expect("Lightning Arrow");
+        group["gems"].as_array().unwrap().clone()
+    };
+
+    let last = server.call("load_build", json!({"planner": file})).await;
+    assert_eq!((last["name"].as_str(), last["ascendancy"].as_str()), (Some("Test planner"), Some("Deadeye")));
+    assert_eq!(allocated().await, ["Projectile Damage", "Projectile Damage"]);
+    assert_eq!(skill(&last).iter().map(|g| g["name"].clone()).collect::<Vec<_>>(), ["Lightning Arrow", "Brutality I"]);
+    assert_eq!(last["planner"]["unknown_passives"], json!(["no_such_passive"]));
+    assert_eq!(last["planner"]["unknown_gems"], json!(["Metadata/Items/Gems/SkillGemNoSuchSkill"]));
+
+    let early = server.call("load_build", json!({"planner": file, "level": 5})).await;
+    assert_eq!(early["level"], 5);
+    assert_eq!(allocated().await, ["Evasion", "Projectile Damage"]);
+    let gems = skill(&early);
+    assert_eq!(gems.len(), 1, "the support only comes at level 8");
+    let usable = server.call("get_gem", json!({"name": "Lightning Arrow"})).await["usable_level"].clone();
+    assert_eq!(gems[0]["level"], usable, "gems come at the highest level the character can use");
+
+    server
+        .try_call("load_build", json!({"code": "x", "level": 5}))
+        .await
+        .expect_err("level is only for planner files");
+}
+
 #[tokio::test]
 async fn a_skill_group_can_be_kept_to_one_weapon_set() {
     let builds = tempfile::tempdir().unwrap();

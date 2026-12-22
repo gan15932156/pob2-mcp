@@ -90,6 +90,8 @@ fn all() -> Vec<Tool> {
             "name": text("Saved build name from list_builds."),
             "code": text("A Path of Building export code."),
             "url": text("A share link from pobb.in, maxroll.gg, poe.ninja, pob.codes, poe2db.tw, pastebin.com or rentry.co."),
+            "planner": text("A Path of Exile 2 Build Planner (.build) file: its name in the game's BuildPlanner folder, or its full path. Brings in passives and gems, not gear; reports ids Path of Building does not know."),
+            "level": int("For a planner: take the passives and gems it has at this character level. Default: its final state.", 1, 100),
         })),
         tool("new_build", Open, "Start an empty build and make it current. Replaces the current build, so save that first if it has unsaved work.", &["class"], json!({
             "class": text("Class name. An unknown name returns the valid list."),

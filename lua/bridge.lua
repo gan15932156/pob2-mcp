@@ -1268,6 +1268,71 @@ function commands.set_config(args)
 	end)
 end
 
+-- Build planner files ----------------------------------------------------------------------------
+
+local BuildExportPoE2 = require("Modules.BuildExportPoE2")
+
+-- The planner entries active at a level. Their intervals are dropped so PoB's importer, which keeps only
+-- the entries that last longest, keeps all of them.
+local function plannerAt(list, level)
+	local out = {}
+	for _, entry in ipairs(type(list) == "table" and list or {}) do
+		if type(entry) == "string" then entry = { id = entry } end
+		if type(entry) == "table" then
+			local interval = type(entry.level_interval) == "table" and entry.level_interval or {}
+			if level >= (tonumber(interval[1]) or 1) and level <= (tonumber(interval[2]) or 100) then
+				local copy = copyTable(entry)
+				copy.level_interval = nil
+				if copy.support_skills then copy.support_skills = plannerAt(copy.support_skills, level) end
+				out[#out + 1] = copy
+			end
+		end
+	end
+	return out
+end
+
+-- Opens a Path of Exile 2 BuildPlanner (.build) file with PoB's own importer: its passives and gems.
+function commands.load_planner(args)
+	local planner, _, decodeError = json.decode(args.text, 1, nil)
+	if type(planner) ~= "table" then fail("Not a .build file: %s", tostring(decodeError or "not a JSON object")) end
+	if args.level then
+		planner = { name = planner.name, ascendancy = planner.ascendancy,
+			passives = plannerAt(planner.passives, args.level), skills = plannerAt(planner.skills, args.level) }
+	end
+	local state, report = snapshot(), nil
+	local ok, err = pcall(function()
+		main:SetMode("BUILD", false, type(planner.name) == "string" and planner.name or args.name)
+		__frame()
+		local b = bld()
+		if args.level then applyCharacter({ level = args.level }) end
+		local unknownPassives, disconnected, foundAscendancy = BuildExportPoE2.ImportTree(b.spec, planner)
+		local unknownGems = BuildExportPoE2.ImportSkills(b.skillsTab, b.skillsTab.skillSets[b.skillsTab.activeSkillSetId], planner)
+		recalculate()
+		-- The format has no gem levels: use the highest the character can use, as set_skill_group does.
+		for _, group in ipairs(b.skillsTab.socketGroupList) do
+			for _, gem in ipairs(group.gemList) do
+				if gem.gemData and not gem.gemData.grantedEffect.support then gem.level = gemLevelFor(gem.gemData) end
+			end
+			b.skillsTab:ProcessSocketGroup(group)
+		end
+		recalculate()
+		report = {
+			unknown_passives = array(unknownPassives),
+			unknown_gems = array(unknownGems),
+			disconnected_passives = disconnected > 0 and disconnected or nil,
+			class_guessed_from_tree = not foundAscendancy or nil,
+		}
+	end)
+	if not ok then
+		restore(state)
+		error(err, 0)
+	end
+	undoStack = {}
+	local result = commands.get_build()
+	result.planner = report
+	return result
+end
+
 -- Entry point ------------------------------------------------------------------------------------
 
 function __dispatch(name, encoded)
